@@ -53,6 +53,9 @@ uint8_t g_padHaptics = 1;
 uint8_t g_rumble = 1;
 uint8_t g_ledBright = 0;
 
+// board RGB mode-color LED enable (status_led.cpp); default on
+uint8_t g_modeLed = 1;
+
 void applyActiveType()
 {
 	g_etype = etypeForMode(g_usbMode);
@@ -88,8 +91,6 @@ void applyActiveType()
 uint32_t g_pollUs = POLL_US_DEFAULT;
 
 #define CFG_FILE "/cfg.bin"
-// Struct layout/semantics changed (TypeCfg gained rumble byte); bump so old flash format is discarded ->
-// clean defaults once.
 #define CFG_MAGIC 0xCF
 struct Cfg {
 	uint8_t magic, mode, mDiv, mFric, rsvd0, pollU100, persistMode,
@@ -112,6 +113,8 @@ struct Cfg {
 	// pre-tail file) -> compiled default (on)
 	uint8_t suspendOff;
 	uint8_t ext[CFG_EXT_STORAGE_BYTES];
+	// Appending keeps cfg.bin files from older firmware readable.
+	uint8_t modeLed;
 }; // rsvd0 = ex-padSmooth, now the one-shot debug-CDC arm
 
 // Shortest cfg.bin we still accept: the layout as of CFG_MAGIC 0xCF, i.e. everything before the appended tail.
@@ -155,7 +158,8 @@ void saveCfg()
 		  {},
 		  g_rumbleStyle,
 		  g_suspendOff,
-		  {} };
+		  {},
+		  g_modeLed };
 	memcpy(c.ext, g_cfgExt, sizeof c.ext);
 	for (int i = 0; i < ET_COUNT; i++) {
 		c.type[i] = g_type[i];
@@ -265,6 +269,10 @@ void loadCfg()
 			// suspend power-off enable (0xFF = a cfg.bin predating this tail field -> keep the on default)
 			if (c.suspendOff <= 1)
 				g_suspendOff = c.suspendOff;
+			// board RGB mode-color LED enable (0/1; default on)
+			if (c.modeLed <= 1)
+				g_modeLed = c.modeLed;
+
 
 			// The poll RX window is now FIXED (g_rxWin is const) -- any persisted rxWin10 is ignored.
 		}
