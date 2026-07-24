@@ -107,7 +107,8 @@ static bool boardCommand(uint8_t op)
 //                 (field 39, RUMBLE_STYLE_* in haptics.h)]
 //                [v22: p[196] RF recovery status/journal transport capability marker (0x52)]
 //                [v23: p[197] modeLed (board RGB mode-color LED enable)]
-#define WB_PAYLEN 196
+//                [v24: p[198] appBase>>12 (board id: 0x26 = S140 v6 base 0x26000, 0x27 = XIAO S140 v7)]
+#define WB_PAYLEN 197
 // The blob send is drop-on-full (never blocks loop), so the vendor TX FIFO MUST be able to hold a whole blob
 // -- otherwise tud_vendor_write_available() never reaches the frame size and EVERY frame is dropped (blank
 // panel / stale mappings). The Makefile sets -DCFG_TUD_VENDOR_TX_BUFSIZE=256; guard it here so a build without
@@ -134,7 +135,9 @@ static void webusbSendBlob()
 
 	// clang-format off
 	// protocol version
-	// (23 = +board mode-LED toggle (field 30, blob p[197]);
+	// (24 = +board id byte (blob p[198] = appBase>>12: 0x26 Feather/SuperMini, 0x27 XIAO)
+	// for the board-aware updater;
+	// 23 = +board mode-LED toggle (field 30, blob p[197]);
 	// 22 = +RF recovery capability marker at blob p[196];
 	// 21 = +rumble style (field 39, blob p[195]) and the REVIVED rumble-strength field 22 at blob p[53], 
 	// now carrying percent/2; 
@@ -157,7 +160,7 @@ static void webusbSendBlob()
 	// 7 = +raw accel; 
 	// 6 = +swPro120/gyroScale)
 	// clang-format on
-	p[2] = 23;
+	p[2] = 24;
 	p[3] = g_usbMode;
 	p[4] = (uint8_t)g_mDiv;
 	p[5] = (uint8_t)g_mFric;
@@ -345,6 +348,9 @@ static void webusbSendBlob()
 	p[196] = 0x52;
 	// v23: board RGB mode-color LED enable (panel reflects + toggles it)
 	p[197] = g_modeLed;
+	// v24: board id = app-region base >> 12 (0x26 = Feather/SuperMini S140 v6, 0x27 = XIAO S140 v7). The panel
+	// uses this to pick per-board release assets and refuse a cross-board .uf2 in the firmware updater.
+	p[198] = (uint8_t)(fwupAppBase() >> 12);
 	// CRITICAL: usb_web.write() SPINS (`while (remain && _connected) yield();`) until the IN FIFO drains or the
 	// panel disconnects. If the panel holds the WebUSB interface open but stops reading its IN endpoint -- a
 	// backgrounded tab, or the host briefly not servicing transferIn under load -- the FIFO never empties and
