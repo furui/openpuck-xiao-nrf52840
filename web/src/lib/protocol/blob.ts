@@ -6,6 +6,8 @@
 // carried over unchanged. Offsets are into the payload AFTER readFrame() strips
 // the 2-byte [0xA5][len] header, so a firmware buffer index N lands at N-2 here.
 
+import { APP_BASE, APP_BASE_XIAO } from './firmware';
+
 export const MODE_NAMES = [
 	'Steam (puck)',
 	'Xbox 360',
@@ -120,6 +122,10 @@ export interface Caps {
 	rf: boolean;
 	/** v21+: the legacy relay byte became the Steam Machine emulation toggle. */
 	machine: boolean;
+	/** v23: board RGB mode-LED toggle (blob p[197], JS p[195]). */
+	modeLed: boolean;
+	/** v24: board id byte (blob p[198], JS p[196]) for the per-board updater. */
+	board: boolean;
 }
 
 export interface DeviceStatus {
@@ -173,6 +179,10 @@ export interface DeviceStatus {
 	caps: Caps;
 	/** Emulate a Steam Machine's internal receiver instead of a controller puck. */
 	machine: boolean;
+	/** Board RGB mode-LED enable (v23+; defaults on for older firmware). */
+	modeLed: boolean;
+	/** This board's app-region base from the v24 board byte (0x26000 legacy default). */
+	appBase: number;
 }
 
 const u16 = (p: Uint8Array, o: number) => p[o] | (p[o + 1] << 8);
@@ -197,6 +207,9 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 	const mode = p[1];
 	const up = !!p[11];
 
+	// Pre-rebase XIAO builds used v19 with a shorter payload and placed the
+	// mode-LED and board bytes before upstream claimed v19/v20.
+	const legacyXiaoLayout = protocol === 19 && p.length === 182 && (p[181] === 0x26 || p[181] === 0x27);
 	const caps: Caps = {
 		panelUpdate: protocol >= 15,
 		lizard: protocol >= 16,
@@ -206,6 +219,8 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 		rumble: protocol >= 21 && p.length > 193,
 		rf: p.length > 194 && (p[194] === 0x52 || p[179] === 0x52),
 		machine: protocol >= 21 && p.length > 179,
+		modeLed: (protocol >= 23 && p.length > 195) || legacyXiaoLayout,
+		board: (protocol >= 24 && p.length > 196) || legacyXiaoLayout,
 		slots: p.length >= 73,
 		slotStats: p.length >= 179,
 		typeConfig: p.length >= 73 + TYPE_COUNT * 9,
@@ -360,5 +375,8 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 		caps,
 		// 0xEE = on. The byte predates the name: v14/v17 used it for a relay field.
 		machine: p.length > 179 && p[179] === 0xee,
+		modeLed: caps.modeLed ? !!(legacyXiaoLayout ? p[180] : p[195]) : true,
+		// Board byte = appBase >> 12: 0x27 = XIAO S140 v7, 0x26 = Feather/SuperMini S140 v6.
+		appBase: (legacyXiaoLayout ? p[181] : caps.board ? p[196] : 0x26) === 0x27 ? APP_BASE_XIAO : APP_BASE,
 	};
 }

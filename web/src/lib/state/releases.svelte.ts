@@ -5,7 +5,7 @@
 // in-page fetch of a release asset fails. release.yml mirrors every UF2 plus a
 // manifest.json to that branch (see docs/BUILD_AND_DEPLOY.md:246-250).
 
-import { uf2ToImage } from '$lib/protocol/firmware';
+import { APP_BASE, uf2ToImage } from '$lib/protocol/firmware';
 
 /** Upstream repo the release list and firmware mirror come from. */
 export const REL_REPO = 'safijari/openpuck';
@@ -31,12 +31,21 @@ export interface Release {
 /** name -> { panelUpdate }, from the mirror branch. */
 type Manifest = Record<string, { panelUpdate?: boolean }>;
 
-/** Pick a release's standard or factory-reset UF2. */
-export function relAsset(rel: Release, factory: boolean): ReleaseAsset | null {
-	const suffix = factory ? 'factory-reset' : 'standard';
+/**
+ * Pick a release's standard or factory-reset UF2 for the connected board.
+ * XIAO images carry an `-xiao-` infix; the fallbacks require or forbid it so a
+ * wrong-board asset is never offered.
+ */
+export function relAsset(rel: Release, factory: boolean, xiao = false): ReleaseAsset | null {
+	const kind = factory ? 'factory-reset' : 'standard';
+	const exact = `OpenPuck-${rel.tag_name}-${xiao ? 'xiao-' : ''}${kind}.uf2`;
 	return (
-		rel.assets.find((a) => a.name === `OpenPuck-${rel.tag_name}-${suffix}.uf2`) ??
-		rel.assets.find((a) => new RegExp(`^OpenPuck-.*-${suffix}\\.uf2$`).test(a.name)) ??
+		rel.assets.find((a) => a.name === exact) ??
+		rel.assets.find((a) =>
+			xiao
+				? new RegExp(`^OpenPuck-.*-xiao-${kind}\\.uf2$`).test(a.name)
+				: new RegExp(`^OpenPuck-(?!.*-xiao-).*-${kind}\\.uf2$`).test(a.name),
+		) ??
 		null
 	);
 }
@@ -52,9 +61,9 @@ class ReleaseStore {
 	 * updates. null = not mirrored yet, so don't badge it either way; the mirror
 	 * step lags a fresh release by about a minute.
 	 */
-	panelUpdatable(rel: Release): boolean | null {
+	panelUpdatable(rel: Release, xiao = false): boolean | null {
 		if (!this.manifest) return null;
-		const known = [relAsset(rel, false), relAsset(rel, true)].filter((a) => a && this.manifest![a.name]);
+		const known = [relAsset(rel, false, xiao), relAsset(rel, true, xiao)].filter((a) => a && this.manifest![a.name]);
 		if (!known.length) return null;
 		return known.some((a) => this.manifest![a!.name].panelUpdate);
 	}
@@ -94,7 +103,7 @@ class ReleaseStore {
 	 * download to a new tab -- the page cannot read it, but the user can still
 	 * drop the file on the local-file card.
 	 */
-	async download(asset: ReleaseAsset, onProgress: (pct: number) => void): Promise<Uint8Array> {
+	async download(asset: ReleaseAsset, onProgress: (pct: number) => void, expectedBase = APP_BASE): Promise<Uint8Array> {
 		let resp: Response | null = null;
 		try {
 			const r = await fetch(`${MIRROR}/${asset.name}`, { cache: 'no-store' });
@@ -135,7 +144,7 @@ class ReleaseStore {
 			buf.set(p, o);
 			o += p.length;
 		}
-		return uf2ToImage(buf.buffer);
+		return uf2ToImage(buf.buffer, expectedBase);
 	}
 }
 

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	APP_BASE,
+	APP_BASE_XIAO,
 	compareVersions,
 	crc32,
 	errText,
 	FWUP_MAX_IMG,
+	FWUP_MAX_IMG_XIAO,
 	imagePanelUpdatable,
 	maxSends,
 	parseAck,
@@ -100,9 +102,34 @@ describe('uf2ToImage', () => {
 		expect(() => uf2ToImage(uf2(block({ addr: 0x1000 })))).toThrow(/not the app region/);
 	});
 
+	it('accepts a XIAO image against the XIAO app base', () => {
+		const img = uf2ToImage(uf2(block({ addr: APP_BASE_XIAO, fill: 0x33 })), APP_BASE_XIAO);
+		expect(img).toHaveLength(256);
+		expect(img[0]).toBe(0x33);
+	});
+
+	it('rejects a cross-board image and names the expected base', () => {
+		const feather = uf2(block({ addr: APP_BASE, len: 256 }));
+		const xiao = uf2(block({ addr: APP_BASE_XIAO, len: 256 }));
+		expect(() => uf2ToImage(feather, APP_BASE_XIAO)).toThrow(/expected 0x27000/);
+		expect(() => uf2ToImage(xiao, APP_BASE)).toThrow(/expected 0x26000/);
+		expect(() => uf2ToImage(xiao, APP_BASE)).toThrow(/not the app region/);
+	});
+
 	it('rejects an image over the staged-update cap', () => {
 		const blocks = [block({ addr: APP_BASE, len: 1 }), block({ addr: APP_BASE + FWUP_MAX_IMG + 4, len: 1 })];
 		expect(() => uf2ToImage(uf2(...blocks))).toThrow(/over the 384 KiB staged-update cap/);
+	});
+
+	it('caps XIAO images at the smaller RF-journal window', () => {
+		const over = [
+			block({ addr: APP_BASE_XIAO, len: 1 }),
+			block({ addr: APP_BASE_XIAO + FWUP_MAX_IMG_XIAO + 4, len: 1 }),
+		];
+		expect(() => uf2ToImage(uf2(...over), APP_BASE_XIAO)).toThrow(/over the 380 KiB staged-update cap/);
+		// Just over the XIAO cap still fits the Feather/SuperMini cap.
+		const fitsFeather = [block({ addr: APP_BASE, len: 1 }), block({ addr: APP_BASE + FWUP_MAX_IMG_XIAO + 4, len: 1 })];
+		expect(uf2ToImage(uf2(...fitsFeather))).toHaveLength((FWUP_MAX_IMG_XIAO + 5 + 3) & ~3);
 	});
 
 	it('rejects an out-of-range payload size', () => {

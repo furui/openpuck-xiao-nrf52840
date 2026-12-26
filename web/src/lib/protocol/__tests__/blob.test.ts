@@ -80,6 +80,8 @@ describe('parseBlob', () => {
 			gyroMap: false,
 			padStick: false,
 			rumble: false,
+			modeLed: false,
+			board: false,
 		});
 	});
 
@@ -88,6 +90,8 @@ describe('parseBlob', () => {
 		expect(s.chords.dpad).toEqual([9, 8, 7, 2]);
 		expect(s.rumbleShaping.scalePct).toBe(200);
 		expect(s.gyroLegacy).toBe(false);
+		expect(s.modeLed).toBe(true);
+		expect(s.appBase).toBe(0x26000);
 	});
 
 	it('reports only the bonded slot and its own counters', () => {
@@ -104,5 +108,54 @@ describe('parseBlob', () => {
 	it('reads every per-type config block', () => {
 		expect(s.types).toHaveLength(4);
 		expect(s.types[0]).toMatchObject({ back: [5, 6, 7, 8], qam: 1, abSwap: false, padHaptics: true, rumble: true });
+	});
+});
+
+/** A v17 fixture extended to a newer payload length with selected bytes patched. */
+function extendedBlob(protocol: number, length: number, patch: Record<number, number> = {}): Uint8Array {
+	const p = new Uint8Array(length);
+	p.set(buildBlob());
+	p[0] = protocol;
+	for (const [k, v] of Object.entries(patch)) p[Number(k)] = v;
+	return p;
+}
+
+describe('parseBlob XIAO board fields', () => {
+	it('decodes the v24 board byte and mode-LED toggle', () => {
+		const s = parseBlob(extendedBlob(24, 197, { 195: 0, 196: 0x27 }));
+		expect(s.protocol).toBe(24);
+		expect(s.caps).toMatchObject({ modeLed: true, board: true });
+		expect(s.modeLed).toBe(false);
+		expect(s.appBase).toBe(0x27000);
+	});
+
+	it('maps the 0x26 board byte to the Pro Micro/Feather base', () => {
+		const s = parseBlob(extendedBlob(24, 197, { 195: 1, 196: 0x26 }));
+		expect(s.modeLed).toBe(true);
+		expect(s.appBase).toBe(0x26000);
+	});
+
+	it('decodes v23 mode-LED without the v24 board byte', () => {
+		const s = parseBlob(extendedBlob(23, 196, { 195: 0 }));
+		expect(s.caps).toMatchObject({ modeLed: true, board: false });
+		expect(s.modeLed).toBe(false);
+		expect(s.appBase).toBe(0x26000);
+	});
+
+	it('recognizes the pre-rebase v19 XIAO layout', () => {
+		const s = parseBlob(extendedBlob(19, 182, { 180: 0, 181: 0x27 }));
+		expect(s.caps).toMatchObject({ modeLed: true, board: true });
+		expect(s.modeLed).toBe(false);
+		expect(s.appBase).toBe(0x27000);
+
+		const feather = parseBlob(extendedBlob(19, 182, { 180: 1, 181: 0x26 }));
+		expect(feather.caps).toMatchObject({ modeLed: true, board: true });
+		expect(feather.modeLed).toBe(true);
+		expect(feather.appBase).toBe(0x26000);
+	});
+
+	it('only treats a 182-byte v19 payload with a board byte as the legacy layout', () => {
+		expect(parseBlob(extendedBlob(19, 179)).caps.modeLed).toBe(false);
+		expect(parseBlob(extendedBlob(19, 182, { 181: 0x35 })).caps.board).toBe(false);
 	});
 });

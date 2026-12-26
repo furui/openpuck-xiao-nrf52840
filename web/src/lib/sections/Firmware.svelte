@@ -6,7 +6,7 @@
 	import { device } from '$lib/state/device.svelte';
 	import { fwup } from '$lib/state/fwup.svelte';
 	import { releases, relAsset, REL_REPO, type Release } from '$lib/state/releases.svelte';
-	import { compareVersions, imagePanelUpdatable, uf2ToImage } from '$lib/protocol/firmware';
+	import { APP_BASE, APP_BASE_XIAO, compareVersions, imagePanelUpdatable, uf2ToImage } from '$lib/protocol/firmware';
 	import { logs } from '$lib/state/log.svelte';
 	import ConfirmDialog, { type ConfirmSpec } from '$lib/components/ConfirmDialog.svelte';
 	import Panel from '$lib/components/Panel.svelte';
@@ -16,6 +16,9 @@
 	// Panel updates need status protocol v15+. A dongle is always allowed: it
 	// flashes through the same path but reports its own protocol.
 	const gated = $derived(!!status && !device.isDongle && !status.caps.panelUpdate);
+	// The blob's board byte picks the accepted .uf2 base and the release asset.
+	const appBase = $derived(status?.appBase ?? APP_BASE);
+	const isXiao = $derived(appBase === APP_BASE_XIAO);
 
 	let selected = $state<{ name: string; image: Uint8Array } | null>(null);
 	let factory = $state<Record<string, boolean>>({});
@@ -24,7 +27,7 @@
 	async function pickFile(f: File | undefined) {
 		if (!f) return;
 		try {
-			selected = { name: f.name, image: uf2ToImage(await f.arrayBuffer()) };
+			selected = { name: f.name, image: uf2ToImage(await f.arrayBuffer(), appBase) };
 			logs.info(`selected ${f.name} — ${Math.round(selected.image.length / 1024)} KiB`);
 		} catch (e) {
 			selected = null;
@@ -58,7 +61,7 @@
 	}
 
 	const installed = $derived(status?.build.id ?? '');
-	const newest = $derived(releases.list?.find((r) => !r.prerelease && relAsset(r, false)) ?? null);
+	const newest = $derived(releases.list?.find((r) => !r.prerelease && relAsset(r, false, isXiao)) ?? null);
 	const updateAvailable = $derived(
 		!!newest && !!installed && compareVersions(newest.tag_name, installed) > 0 ? newest : null,
 	);
@@ -67,9 +70,11 @@
 
 	function flashRelease(rel: Release) {
 		const isFactory = !!factory[rel.tag_name];
-		const asset = relAsset(rel, isFactory);
+		const asset = relAsset(rel, isFactory, isXiao);
 		if (!asset) {
-			logs.error(`release ${rel.tag_name} has no ${isFactory ? 'factory-reset' : 'standard'} .uf2 asset`);
+			logs.error(
+				`release ${rel.tag_name} has no ${isXiao ? 'xiao ' : ''}${isFactory ? 'factory-reset' : 'standard'} .uf2 asset`,
+			);
 			return;
 		}
 		ask(
@@ -77,7 +82,7 @@
 			isFactory
 				? `Flash ${rel.tag_name} factory-reset? This wipes ALL settings and the controller pairing — you must re-pair.`
 				: `Update the puck to ${rel.tag_name}?`,
-			() => releases.download(asset, (pct) => fwup.stage(`Downloading ${asset.name}`, pct)),
+			() => releases.download(asset, (pct) => fwup.stage(`Downloading ${asset.name}`, pct), appBase),
 		);
 	}
 
@@ -164,9 +169,10 @@
 			{/snippet}
 			{#snippet info()}
 				<InfoPopover title="Releases">
-					Official builds from github.com/{REL_REPO}/releases. <strong>Factory reset</strong> flashes the
-					<code>-factory-reset</code> build of that version: on its first boot it wipes ALL settings and the controller pairing
-					(you must re-pair), then behaves like the standard build. Use it to recover from a bad config or stale bond.
+					Official builds from github.com/{REL_REPO}/releases. The image is picked for the connected board (XIAO vs Pro
+					Micro/Feather). <strong>Factory reset</strong> flashes the <code>-factory-reset</code> build of that version: on
+					its first boot it wipes ALL settings and the controller pairing (you must re-pair), then behaves like the standard
+					build. Use it to recover from a bad config or stale bond.
 				</InfoPopover>
 			{/snippet}
 
@@ -189,7 +195,7 @@
 			{:else if releases.list}
 				<div class="divide-app-line-soft divide-y">
 					{#each releases.list as rel (rel.tag_name)}
-						{@const updatable = releases.panelUpdatable(rel)}
+						{@const updatable = releases.panelUpdatable(rel, isXiao)}
 						<div class="flex flex-wrap items-center gap-3 py-2.5">
 							<span class="w-20 shrink-0 font-semibold">{rel.tag_name}</span>
 							<span class="text-app-muted w-24 shrink-0 text-xs">{fmtDate(rel.published_at)}</span>

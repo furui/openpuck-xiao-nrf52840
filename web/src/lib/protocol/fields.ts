@@ -17,6 +17,8 @@ export const FIELD = {
 	rumbleStyle: 39,
 	/** Emulate a Steam Machine's internal receiver instead of a puck. */
 	machine: 29,
+	/** Board RGB mode-LED enable (protocol >= 23). */
+	modeLed: 30,
 	/** RF recovery controls (protocol >= 22); none of these persist, they run a job. */
 	rf: {
 		status: 97,

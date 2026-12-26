@@ -15,8 +15,14 @@ export const UF2_MAGIC_END = 0x0ab16f30;
 export const UF2_FAMILY = 0xada52840;
 /** Start of the application region; anything else is not an OpenPuck app UF2. */
 export const APP_BASE = 0x26000;
+/** Seeed XIAO nRF52840 app base (its S140 v7 bootloader). */
+export const APP_BASE_XIAO = 0x27000;
 /** Staged-update cap: 384 KiB of spare flash. */
 export const FWUP_MAX_IMG = 0x60000;
+/** XIAO cap: the fixed RF-journal guard at 0x86000 minus the 0x27000 base. */
+export const FWUP_MAX_IMG_XIAO = 0x5f000;
+/** Staged-update cap for the board whose app region starts at `base`. */
+export const fwupMaxImg = (base: number) => (base === APP_BASE_XIAO ? FWUP_MAX_IMG_XIAO : FWUP_MAX_IMG);
 /** Payload bytes per chunk command. */
 export const FWUP_CHUNK = 128;
 
@@ -51,7 +57,7 @@ export const errText = (status: number) => FWUP_ERR[status] ?? `code ${status}`;
  * Throws with a specific message for every rejection, since "bad file" is
  * useless when the cause is a wrong family or a non-app base address.
  */
-export function uf2ToImage(buf: ArrayBuffer): Uint8Array {
+export function uf2ToImage(buf: ArrayBuffer, expectedBase = APP_BASE): Uint8Array {
 	if (!buf.byteLength || buf.byteLength % 512) throw new Error('not a UF2 (size is not a multiple of 512)');
 	const dv = new DataView(buf);
 	const blocks: { addr: number; len: number; off: number }[] = [];
@@ -83,12 +89,16 @@ export function uf2ToImage(buf: ArrayBuffer): Uint8Array {
 	}
 
 	if (!blocks.length) throw new Error('UF2 contains no flash data');
-	if (lo !== APP_BASE) {
-		throw new Error(`image base 0x${lo.toString(16)} is not the app region (0x26000) — not an OpenPuck app UF2`);
-	}
-	if (hi - lo > FWUP_MAX_IMG) {
+	if (lo !== expectedBase) {
 		throw new Error(
-			`image is ${Math.round((hi - lo) / 1024)} KiB — over the 384 KiB staged-update cap; ` +
+			`image base 0x${lo.toString(16)} is not the app region for this board (expected 0x${expectedBase.toString(16)}) — ` +
+				'0x26000 = Pro Micro/Feather, 0x27000 = XIAO; a wrong-board UF2 leaves the board app-less until UF2-DFU recovery',
+		);
+	}
+	const cap = fwupMaxImg(expectedBase);
+	if (hi - lo > cap) {
+		throw new Error(
+			`image is ${Math.round((hi - lo) / 1024)} KiB — over the ${Math.round(cap / 1024)} KiB staged-update cap; ` +
 				'flash it via UF2 DFU + drag-and-drop',
 		);
 	}

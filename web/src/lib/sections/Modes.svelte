@@ -91,16 +91,31 @@
 			{/each}
 		</div>
 
-		<div class="border-app-line mt-4 flex items-center gap-3 border-t pt-3">
-			<Toggle
-				label="Persist last mode"
-				checked={!!status?.persistMode}
-				disabled={!status}
-				onChange={(next) => device.setField(FIELD.persistMode, next ? 1 : 0)}
-			/>
-			<InfoPopover title="Persist last mode">
-				Off (default): every restart / fresh reconnect boots into Steam mode. On: remembers the last mode you selected.
-			</InfoPopover>
+		<div class="border-app-line mt-4 flex flex-wrap items-center gap-x-6 gap-y-3 border-t pt-3">
+			<div class="flex items-center gap-3">
+				<Toggle
+					label="Persist last mode"
+					checked={!!status?.persistMode}
+					disabled={!status}
+					onChange={(next) => device.setField(FIELD.persistMode, next ? 1 : 0)}
+				/>
+				<InfoPopover title="Persist last mode">
+					Off (default): every restart / fresh reconnect boots into Steam mode. On: remembers the last mode you
+					selected.
+				</InfoPopover>
+			</div>
+			<div class="flex items-center gap-3">
+				<Toggle
+					label="Mode LED"
+					checked={!!status?.modeLed}
+					disabled={!status || !status.caps.modeLed}
+					onChange={(next) => device.setField(FIELD.modeLed, next ? 1 : 0)}
+				/>
+				<InfoPopover title="Mode LED">
+					On boards with an RGB LED (Seeed XIAO), a steady color shows the current mode: white = Steam/Lizard, green =
+					Xbox, red = Switch, blue = PlayStation. No effect on boards without an RGB LED.
+				</InfoPopover>
+			</div>
 		</div>
 	</Panel>
 
