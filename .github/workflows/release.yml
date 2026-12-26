@@ -15,7 +15,8 @@ permissions:
 
 jobs:
   bump-version-tag:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Only upstream auto-bumps; fork tags mirror upstream tag names.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && github.repository == 'safijari/openpuck'
     runs-on: ubuntu-latest
 
     steps:
