@@ -1,0 +1,14 @@
+{
+ "OpenPuck-0.9.72-factory-reset.uf2": {
+  "panelUpdate": true
+ },
+ "OpenPuck-0.9.72-standard.uf2": {
+  "panelUpdate": true
+ },
+ "OpenPuck-0.9.72-xiao-factory-reset.uf2": {
+  "panelUpdate": true
+ },
+ "OpenPuck-0.9.72-xiao-standard.uf2": {
+  "panelUpdate": true
+ }
+}
