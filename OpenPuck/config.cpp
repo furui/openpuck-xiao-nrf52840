@@ -273,7 +273,6 @@ void loadCfg()
 			if (c.modeLed <= 1)
 				g_modeLed = c.modeLed;
 
-
 			// The poll RX window is now FIXED (g_rxWin is const) -- any persisted rxWin10 is ignored.
 		}
 		f.close();
