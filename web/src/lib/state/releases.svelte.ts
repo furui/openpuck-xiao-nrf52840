@@ -7,8 +7,8 @@
 
 import { APP_BASE, uf2ToImage } from '$lib/protocol/firmware';
 
-/** Upstream repo the release list and firmware mirror come from. */
-export const REL_REPO = 'safijari/openpuck';
+/** Repo the release list and firmware mirror come from. */
+export const REL_REPO = 'furui/openpuck-xiao-nrf52840';
 const MIRROR = `https://raw.githubusercontent.com/${REL_REPO}/firmware`;
 
 export interface ReleaseAsset {

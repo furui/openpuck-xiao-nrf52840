@@ -1,7 +1,7 @@
 # OpenPuck web panel
 
 The WebUSB configurator served at
-[safijari.github.io/openpuck](https://safijari.github.io/openpuck/). This
+[furui.github.io/openpuck-xiao-nrf52840](https://furui.github.io/openpuck-xiao-nrf52840/). This
 directory is the source; **it builds into `../docs/`**, which is what GitHub
 Pages serves.
 
