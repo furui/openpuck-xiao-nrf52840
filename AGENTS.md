@@ -100,3 +100,46 @@ DOM, no Svelte, no USB) and is the layer under test; keep it that way, and keep
 the comments that explain *why* an offset or guard exists. `docs/legacy.html` is
 the previous hand-written panel, kept for one release for side-by-side
 comparison.
+
+## Maintained XIAO fork
+
+This repository is the maintained continuation of the Seeed XIAO nRF52840 port
+on top of upstream OpenPuck:
+
+- `origin` = `furui/openpuck-xiao-nrf52840` (this fork).
+- `upstream` = `safijari/openpuck`.
+- The old `NightHammer1000/openpuck` branch `xiao/feat/xiao-nrf52840`
+  (upstream PR #219) is historical and abandoned by its author; do not sync
+  from it.
+
+### Release tags
+
+Fork tags mirror upstream tag names; never auto-bump. When upstream publishes a
+tag `<tag>`, integrate upstream into `main`, then tag the fork with the same
+`<tag>` and push only that tag (`git push origin refs/tags/<tag>`). Do not run
+`git push --tags` — old unrelated local tags would trigger extra releases.
+
+### Upstream updates
+
+- Fetch upstream explicitly: `git fetch upstream --tags`.
+- Keep upstream wins on the WebUSB status-blob version/byte numbering; renumber
+  the fork's additions to the next free version/byte and keep `WB_PAYLEN`,
+  `p[2]`, the comment chain, and the web panel (`web/src/lib/protocol/`, JS
+  index = firmware index − 2) in sync.
+- Resolve conflicts preserving original commit authors; never rewrite existing
+  history.
+
+### Build and flash
+
+- Build with `make build-xiao` (app linked at `0x27000`; feather/SuperMini is
+  `0x26000`). On Apple Silicon this needs Rosetta 2 for the Adafruit x86_64
+  GCC 9 toolchain.
+- `make` emits only `.hex`/`.zip`; package UF2s with `./gen_uf2.sh`, and use the
+  CI flavor names (`OpenPuck-<version>-xiao-standard.uf2`, etc.) when copying
+  into `release_assets/`.
+- Flash a XIAO by double-tapping **RST** and copying the `-xiao-` UF2 onto the
+  `XIAO-SENSE`/`XIAO-BOOT` drive. Use the fork panel
+  (`https://furui.github.io/openpuck-xiao-nrf52840/`); upstream's hosted panel
+  is upstream-only and rejects `0x27000` images.
+- The panel source flows `web/` -> `docs/`; rebuild and commit `docs/` with any
+  panel change (see Web panel above).

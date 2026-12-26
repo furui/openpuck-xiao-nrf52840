@@ -1,6 +1,19 @@
 # OpenPuck
 
-[![BuyMeACoffee](https://raw.githubusercontent.com/pachadotdev/buymeacoffee-badges/main/bmc-yellow.svg)](https://github.com/safijari/openpuck/discussions/211)
+> [!IMPORTANT]
+> This is the maintained **Seeed XIAO nRF52840 fork** of OpenPuck, hosted at
+> [furui/openpuck-xiao-nrf52840](https://github.com/furui/openpuck-xiao-nrf52840).
+> Grab firmware (including `OpenPuck-<version>-xiao-standard.uf2`) from the
+> [fork releases](https://github.com/furui/openpuck-xiao-nrf52840/releases) and
+> use the [fork web panel](https://furui.github.io/openpuck-xiao-nrf52840/).
+>
+> The original XIAO nRF52840 port by NightHammer1000
+> ([NightHammer1000/openpuck](https://github.com/NightHammer1000/openpuck),
+> upstream [PR #219](https://github.com/safijari/openpuck/pull/219)) is no longer
+> maintained; its author invited adoption
+> ([comment](https://github.com/safijari/openpuck/pull/219#issuecomment-5550334386)).
+> This fork continues that work on top of upstream OpenPuck. Tags on this fork
+> mirror upstream tag names.
 
 OpenPuck is an opensource firmware for NRF52840 Pro Micro that copycats the Steam Controller 2 Puck and allows emulation of Xbox, Original Xbox, Switch, and PS3/4/5 controllers and also includes an independant lizard mode (which can work on UAC prompts/task manager/etc). The Switch, PS3, and Original Xbox modes have been verified to work on real consoles and Switch, PS4/5 modes have gyro (and touchpad where available) hooked in. Back 4 buttons are mappable for all emulated modes.
 
@@ -88,7 +101,7 @@ and Steam + L4 ls Ctrl + Alt + Delete.
 
 [![OpenPuck Installation](https://img.youtube.com/vi/1YyDq-KX3dc/0.jpg)](https://www.youtube.com/watch?v=1YyDq-KX3dc)
 
-The easiest way to install is to grab a uf2 file from the GitHub releases and drag and drop it onto the folder that the microcontroller mounts when in DFU mode. Fresh microcontrollers should already be in DFU mode and present like a flash drive. If they are not in DFU mode you'll need to short the RST and GND pints twice in quick succession. If you've already flashed openpuck you can update it straight from the [webusb configurator](https://safijari.github.io/openpuck/)'s **Firmware update** tab: pick a version from the built-in releases list (with an optional factory-reset variant), or drag and drop a `.uf2` — the firmware is sent to the puck over the same WebUSB connection, verified on-device, and applied automatically on a reboot. A failed or interrupted transfer leaves the running firmware untouched, and even a power cut during the apply just leaves the puck in its UF2 bootloader (drag-and-drop recovery) — it can't end up half-flashed. The `UF2 DFU` button still reboots into the mass-storage bootloader for manual drag-and-drop.
+The easiest way to install is to grab a uf2 file from the [fork releases](https://github.com/furui/openpuck-xiao-nrf52840/releases) and drag and drop it onto the folder that the microcontroller mounts when in DFU mode. Fresh microcontrollers should already be in DFU mode and present like a flash drive. If they are not in DFU mode you'll need to short the RST and GND pints twice in quick succession. If you've already flashed openpuck you can update it straight from the [webusb configurator](https://furui.github.io/openpuck-xiao-nrf52840/)'s **Firmware update** tab: pick a version from the built-in releases list (with an optional factory-reset variant), or drag and drop a `.uf2` — the firmware is sent to the puck over the same WebUSB connection, verified on-device, and applied automatically on a reboot. A failed or interrupted transfer leaves the running firmware untouched, and even a power cut during the apply just leaves the puck in its UF2 bootloader (drag-and-drop recovery) — it can't end up half-flashed. The `UF2 DFU` button still reboots into the mass-storage bootloader for manual drag-and-drop.
 
 See [build instructions document](./docs/BUILD_AND_DEPLOY.md) for  details on how to flash the MCU during development.
 
@@ -113,7 +126,7 @@ Switching slots requires turning the controller off (Steam + Y if steam is runni
 Steam isn't the only way to pair: the web panel's **Pairing & controller management** card pairs a controller to a Valve puck, an OpenPuck, or both with no Steam running at all (see Configuration below).
 
 # Configuration
-A webusb based configuration UI is available [here](https://safijari.github.io/openpuck/). It allows Switching the mode manually and changing the back button mapping for other modes among other things. This will likely only work in Chrome and Edge and needs the pro micro to be connected via USB to the same computer for it to function. Note that it might not work in all modes on all machines but should always work in the Steam Controller mode (which you can revert to with back-4 + A). Note that in some modes the webusb connection might not work. If you're encountering that try going back to the Steam Controller mode and unplugging and replugging the dongle.
+A webusb based configuration UI is available [here](https://furui.github.io/openpuck-xiao-nrf52840/). It allows Switching the mode manually and changing the back button mapping for other modes among other things. This will likely only work in Chrome and Edge and needs the pro micro to be connected via USB to the same computer for it to function. Note that it might not work in all modes on all machines but should always work in the Steam Controller mode (which you can revert to with back-4 + A). Note that in some modes the webusb connection might not work. If you're encountering that try going back to the Steam Controller mode and unplugging and replugging the dongle.
 
 Xbox mode deliberately has no WebUSB interface, including for firmware updates. Hold **L4 + R4 + L5 + R5 + A** to return to Steam mode on a PC, configure or update there, then use **back-4 + X** to return to Xbox (unless X has been reassigned). The A recovery chord is fixed; the B/X/Y assignments are configurable. Pair controllers in Steam mode first. Xbox selects the first fresh RF input source and keeps it until disconnect; four stored bonds do not become four Xbox gamepads.
 
@@ -156,6 +169,14 @@ Bill of materials, schematic, and step-by-step wiring instructions: [How to wire
 The firmware is split into small, single-responsibility modules under `OpenPuck/` (one file per emulated controller, plus the RF, config, and host-interface layers). Start with [ARCHITECTURE.md](./ARCHITECTURE.md) for the map of how it all fits together and how to add a new USB personality.
 
 I have tested this software fairly extensively but I have limited resources. Please submit issues with any issues you find. PRs also welcome of course.
+
+# Credits / provenance
+- **Original OpenPuck** by Jari ([`safijari`](https://github.com/safijari)) — https://github.com/safijari/openpuck
+- **Original XIAO nRF52840 port** by [`NightHammer1000`](https://github.com/NightHammer1000) — https://github.com/NightHammer1000/openpuck (upstream [PR #219](https://github.com/safijari/openpuck/pull/219); abandoned by its author and adopted here)
+- **RGB mode LED** by [`KabanFriends`](https://github.com/KabanFriends)
+- **Maintained by** [`furui`](https://github.com/furui) / Jeff Davis
+
+All original git history and commit authors are preserved. The existing AGPL-3.0 license and third-party notices remain in force, including `OpenPuck/src/libxsm3/NOTICE.md`, `LICENSE.txt`, the MIT/BSD notices, and the vendored Arduino platform LGPL files.
 
 # Acknowledgements
 - Valve for putting out the amazing controller
