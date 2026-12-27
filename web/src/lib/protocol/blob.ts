@@ -23,6 +23,7 @@ export const MODE_NAMES = [
 	'DirectInput (sims)',
 	'SInput (SDL native)',
 	'PS5 console (auth adapter)',
+	'Joy-Con 2',
 ] as const;
 
 /** Loop stages, indexed by the firmware's stage id. */
@@ -61,6 +62,10 @@ export const RESET_NAMES = [
 
 /** watchdog / lockup / hardfault -- a real crash worth reporting (issue #72). */
 export const RESET_FAULT_CODES = new Set([3, 4, 5]);
+
+/** BLE console-wake states, indexed by blob p[198] (Jc2WakeState in jc2_wake.h;
+ *  'armed' is Joy-Con 2 mode's wake-byte-armed flag, not an excursion state). */
+export const WAKE_STATE_NAMES = ['idle', 'advertising', 'unlocking', 'registering', 'teardown', 'armed'] as const;
 
 /** Firmware defaults for the D-pad chords: PS3, DS4 game, PS5 game, Switch HORIPAD. */
 export const CHORD_DPAD_DEF = [9, 8, 7, 2];
@@ -122,9 +127,15 @@ export interface Caps {
 	rf: boolean;
 	/** v21+: the legacy relay byte became the Steam Machine emulation toggle. */
 	machine: boolean;
-	/** v23: board RGB mode-LED toggle (blob p[197], JS p[195]). */
+	/** v23: Switch 2 Joy-Con 2 (mode 14 + field-102 pair trigger). Marker only --
+	 *  no payload bytes were added, the version number itself is the advertisement. */
+	joycon2: boolean;
+	/** v24: Switch BLE console wake (jc2_wake): blob p[197..199] registered/state/enable +
+	 *  fields 103 (register / wake now) and 104 (enable). */
+	wake: boolean;
+	/** v25: board RGB mode-LED toggle (blob p[200], JS p[198]). */
 	modeLed: boolean;
-	/** v24: board id byte (blob p[198], JS p[196]) for the per-board updater. */
+	/** v25: board id byte (blob p[201], JS p[199]) for the per-board updater. */
 	board: boolean;
 }
 
@@ -179,9 +190,11 @@ export interface DeviceStatus {
 	caps: Caps;
 	/** Emulate a Steam Machine's internal receiver instead of a controller puck. */
 	machine: boolean;
-	/** Board RGB mode-LED enable (v23+; defaults on for older firmware). */
+	/** Switch BLE console wake (jc2_wake); zeros when the puck predates v24. */
+	wake: { registered: boolean; enabled: boolean; state: number };
+	/** Board RGB mode-LED enable (v25+; defaults on for older firmware). */
 	modeLed: boolean;
-	/** This board's app-region base from the v24 board byte (0x26000 legacy default). */
+	/** This board's app-region base from the v25 board byte (0x26000 legacy default). */
 	appBase: number;
 }
 
@@ -210,6 +223,10 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 	// Pre-rebase XIAO builds used v19 with a shorter payload and placed the
 	// mode-LED and board bytes before upstream claimed v19/v20.
 	const legacyXiaoLayout = protocol === 19 && p.length === 182 && (p[181] === 0x26 || p[181] === 0x27);
+	// Fork 0.9.72 builds claimed v23/v24 before upstream did. Their payloads
+	// are one/two bytes shorter than upstream's v24, so lengths disambiguate.
+	const legacyXiaoV23 = protocol === 23 && p.length === 196;
+	const legacyXiaoV24 = protocol === 24 && p.length === 197 && (p[196] === 0x26 || p[196] === 0x27);
 	const caps: Caps = {
 		panelUpdate: protocol >= 15,
 		lizard: protocol >= 16,
@@ -219,8 +236,10 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 		rumble: protocol >= 21 && p.length > 193,
 		rf: p.length > 194 && (p[194] === 0x52 || p[179] === 0x52),
 		machine: protocol >= 21 && p.length > 179,
-		modeLed: (protocol >= 23 && p.length > 195) || legacyXiaoLayout,
-		board: (protocol >= 24 && p.length > 196) || legacyXiaoLayout,
+		joycon2: protocol >= 23,
+		wake: protocol >= 24 && p.length > 197,
+		modeLed: (protocol >= 25 && p.length > 198) || legacyXiaoLayout || legacyXiaoV23 || legacyXiaoV24,
+		board: (protocol >= 25 && p.length > 199) || legacyXiaoLayout || legacyXiaoV24,
 		slots: p.length >= 73,
 		slotStats: p.length >= 179,
 		typeConfig: p.length >= 73 + TYPE_COUNT * 9,
@@ -375,8 +394,16 @@ export function parseBlob(p: Uint8Array): DeviceStatus {
 		caps,
 		// 0xEE = on. The byte predates the name: v14/v17 used it for a relay field.
 		machine: p.length > 179 && p[179] === 0xee,
-		modeLed: caps.modeLed ? !!(legacyXiaoLayout ? p[180] : p[195]) : true,
+		wake: {
+			registered: caps.wake && !!p[195],
+			enabled: caps.wake && p.length > 197 && !!p[197],
+			state: caps.wake && p.length > 196 ? p[196] : 0,
+		},
+		modeLed: caps.modeLed ? !!(legacyXiaoLayout ? p[180] : legacyXiaoV23 || legacyXiaoV24 ? p[195] : p[198]) : true,
 		// Board byte = appBase >> 12: 0x27 = XIAO S140 v7, 0x26 = Feather/SuperMini S140 v6.
-		appBase: (legacyXiaoLayout ? p[181] : caps.board ? p[196] : 0x26) === 0x27 ? APP_BASE_XIAO : APP_BASE,
+		appBase:
+			(legacyXiaoLayout ? p[181] : legacyXiaoV24 ? p[196] : caps.board ? p[199] : 0x26) === 0x27
+				? APP_BASE_XIAO
+				: APP_BASE,
 	};
 }

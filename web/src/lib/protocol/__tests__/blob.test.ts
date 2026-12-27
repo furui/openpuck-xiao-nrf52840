@@ -69,6 +69,35 @@ describe('parseBlob', () => {
 		expect(parseBlob(p).caps.panelUpdate).toBe(true);
 	});
 
+	it('gates the Joy-Con 2 cap at v23', () => {
+		const p = buildBlob();
+		p[0] = 22;
+		expect(parseBlob(p).caps.joycon2).toBe(false);
+		p[0] = 23;
+		expect(parseBlob(p).caps.joycon2).toBe(true);
+	});
+
+	it('gates the console-wake cap at v24 and parses its fields', () => {
+		// v24 declared but a v17-length payload: the wake bytes are absent.
+		const shortP = buildBlob();
+		shortP[0] = 24;
+		const capped = parseBlob(shortP);
+		expect(capped.caps.wake).toBe(false);
+		expect(capped.wake).toEqual({ registered: false, enabled: false, state: 0 });
+
+		// Full v24 payload: registered / unlocking / enabled.
+		const p = new Uint8Array(198);
+		p.set(buildBlob());
+		p[0] = 24;
+		p[195] = 1;
+		p[196] = 2;
+		p[197] = 1;
+		expect(parseBlob(p)).toMatchObject({
+			caps: { wake: true },
+			wake: { registered: true, enabled: true, state: 2 },
+		});
+	});
+
 	it('gates the post-v17 features off on a v17 puck', () => {
 		expect(s.caps).toMatchObject({
 			panelUpdate: true,
@@ -121,21 +150,37 @@ function extendedBlob(protocol: number, length: number, patch: Record<number, nu
 }
 
 describe('parseBlob XIAO board fields', () => {
-	it('decodes the v24 board byte and mode-LED toggle', () => {
-		const s = parseBlob(extendedBlob(24, 197, { 195: 0, 196: 0x27 }));
-		expect(s.protocol).toBe(24);
+	it('decodes the v25 board byte and mode-LED toggle', () => {
+		const s = parseBlob(extendedBlob(25, 200, { 198: 0, 199: 0x27 }));
+		expect(s.protocol).toBe(25);
 		expect(s.caps).toMatchObject({ modeLed: true, board: true });
 		expect(s.modeLed).toBe(false);
 		expect(s.appBase).toBe(0x27000);
 	});
 
 	it('maps the 0x26 board byte to the Pro Micro/Feather base', () => {
-		const s = parseBlob(extendedBlob(24, 197, { 195: 1, 196: 0x26 }));
+		const s = parseBlob(extendedBlob(25, 200, { 198: 1, 199: 0x26 }));
 		expect(s.modeLed).toBe(true);
 		expect(s.appBase).toBe(0x26000);
 	});
 
-	it('decodes v23 mode-LED without the v24 board byte', () => {
+	it('decodes the legacy fork v24 layout', () => {
+		const s = parseBlob(extendedBlob(24, 197, { 195: 0, 196: 0x27 }));
+		expect(s.caps).toMatchObject({ modeLed: true, board: true, wake: false });
+		expect(s.modeLed).toBe(false);
+		expect(s.appBase).toBe(0x27000);
+	});
+
+	it('does not mistake upstream v24 wake blobs for the legacy fork layout', () => {
+		const p = extendedBlob(24, 198, { 195: 1, 196: 2, 197: 1 });
+		const s = parseBlob(p);
+		expect(s.caps).toMatchObject({ wake: true, modeLed: false, board: false });
+		expect(s.modeLed).toBe(true);
+		expect(s.appBase).toBe(0x26000);
+		expect(s.wake).toEqual({ registered: true, enabled: true, state: 2 });
+	});
+
+	it('decodes legacy fork v23 mode-LED without the board byte', () => {
 		const s = parseBlob(extendedBlob(23, 196, { 195: 0 }));
 		expect(s.caps).toMatchObject({ modeLed: true, board: false });
 		expect(s.modeLed).toBe(false);

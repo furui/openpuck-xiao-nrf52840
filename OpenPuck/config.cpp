@@ -52,6 +52,7 @@ uint8_t g_qamMap = 0;
 uint8_t g_padHaptics = 1;
 uint8_t g_rumble = 1;
 uint8_t g_ledBright = 0;
+uint8_t g_swWakeEn = 1;
 
 // board RGB mode-color LED enable (status_led.cpp); default on
 uint8_t g_modeLed = 1;
@@ -113,6 +114,8 @@ struct Cfg {
 	// pre-tail file) -> compiled default (on)
 	uint8_t suspendOff;
 	uint8_t ext[CFG_EXT_STORAGE_BYTES];
+	// Switch-mode BLE console wake enable (jc2_wake; 0/1; 0xFF short file -> on)
+	uint8_t swWakeEn;
 	// Appending keeps cfg.bin files from older firmware readable.
 	uint8_t modeLed;
 }; // rsvd0 = ex-padSmooth, now the one-shot debug-CDC arm
@@ -159,6 +162,7 @@ void saveCfg()
 		  g_rumbleStyle,
 		  g_suspendOff,
 		  {},
+		  (uint8_t)(g_swWakeEn ? 1 : 0),
 		  g_modeLed };
 	memcpy(c.ext, g_cfgExt, sizeof c.ext);
 	for (int i = 0; i < ET_COUNT; i++) {
@@ -269,6 +273,9 @@ void loadCfg()
 			// suspend power-off enable (0xFF = a cfg.bin predating this tail field -> keep the on default)
 			if (c.suspendOff <= 1)
 				g_suspendOff = c.suspendOff;
+			// Switch-mode BLE console wake enable (0xFF = predating this tail field -> keep the on default)
+			if (c.swWakeEn <= 1)
+				g_swWakeEn = c.swWakeEn;
 			// board RGB mode-color LED enable (0/1; default on)
 			if (c.modeLed <= 1)
 				g_modeLed = c.modeLed;
